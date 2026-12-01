@@ -105,6 +105,7 @@ main { padding-top: 16px; padding-bottom: 48px; display: grid; gap: 14px; }
 .stack { display: grid; gap: 14px; }
 .inline { display: flex; gap: 10px; }
 .inline input { flex: 1 1 auto; min-width: 0; }
+.inline .btn { flex: none; white-space: nowrap; }
 label { display: block; font-weight: 600; }
 label .muted { font-weight: 400; }
 label input, label select { display: block; margin-top: 6px; }
@@ -113,8 +114,6 @@ input, select {
   width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit;
 }
-.code-input { text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; }
-.code-input::placeholder { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .cancel-form { margin-top: 4px; }
 
 .flash { padding: 12px 14px; border-radius: 10px; font-weight: 600; }

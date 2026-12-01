@@ -1,9 +1,9 @@
 # PokerBank
 
-A shared ledger for in-person poker nights. Everyone has an account with a
-balance. You join tonight's game with a code, buy in from your balance, play
-with real chips at a real table, and at the end the host types in what each
-player is left with. One click pays everyone into their balance.
+A shared ledger for private, in-person poker nights. Everyone has an account
+with a balance. The host sends a link, you open it and buy in from your
+balance, play with real chips at a real table, and at the end the host types
+in what each player is left with. One click pays everyone into their balance.
 
 This folder is self-contained; it does not depend on the rest of the repo.
 
@@ -23,16 +23,30 @@ changes hands outside the app, between the players and one person: the
 The first account created is the banker. The banker page shows how much real
 money they should be holding at any moment and where it is owed.
 
+## Private by default
+
+Games are not listed anywhere, and strangers cannot sign up. The way in is a
+game link:
+
+1. The host starts a game and taps **Share** on the game page.
+2. A friend opens the link, creates an account (or logs in) and lands straight
+   in the game, ready to buy in.
+
+A link to any game that is still open lets someone create an account; once the
+game ends, its link stops inviting. People who already have an account can
+also type the 6-character game code or paste the link on their home screen.
+
 ## Run it
 
 ```bash
 cd poker
 pip install -e ".[dev]"
 python -m pokerbank            # http://127.0.0.1:8000
-python -m pytest               # 65 tests
+python -m pytest               # 71 tests
 ```
 
-Register first: that account becomes the banker.
+Register first: that account becomes the banker. After that, new people need
+a game link.
 
 ### Settings (environment variables)
 
@@ -40,7 +54,8 @@ Register first: that account becomes the banker.
 | --- | --- | --- |
 | `POKERBANK_DB` | `pokerbank.db` | Path of the SQLite file. This file *is* the bank: back it up. |
 | `POKERBANK_CURRENCY` | `PLN` | Label shown next to amounts. |
-| `POKERBANK_INVITE_CODE` | empty | If set, people need this code to register. Set it. |
+| `POKERBANK_INVITE_CODE` | empty | A code that lets someone register without a game link. If set, the first account (the banker) needs it too, so set it before putting the site online. |
+| `POKERBANK_OPEN_SIGNUP` | off | Set to `1` to let anyone who finds the site register. |
 | `POKERBANK_COOKIE_SECURE` | off | Set to `1` when serving over HTTPS. |
 | `POKERBANK_HOST` / `POKERBANK_PORT` | `127.0.0.1` / `8000` | Where to listen. |
 
@@ -76,6 +91,8 @@ login throttle is in memory.
 
 * **Trust.** The banker holds everyone's money, and a host decides the final
   stacks alone. That is fine among friends and not fine among strangers.
+* **A game link is a key.** Anyone it is forwarded to can create an account
+  while that game is open. They still cannot get money in without the banker.
 * **No payment processor.** Deposits and cash-outs are confirmed by hand. See
   the note below before changing that.
 * No email, so no self-service password reset (the operator command does it).

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import re
 import secrets
 import sqlite3
 from dataclasses import dataclass
@@ -89,6 +90,10 @@ class Ctx:
         if ok:
             self.flash("ok", ok)
         return self.redirect(to or back)
+
+
+GAME_PATH_RE = re.compile(r"^/g/([A-Za-z0-9-]{1,20})$")
+GAME_LINK_RE = re.compile(r"/g/([A-Za-z0-9-]{1,20})/?(?:[?#].*)?$")
 
 
 def safe_next(target: str | None) -> str:
@@ -183,10 +188,27 @@ def create_app(settings: Settings | None = None) -> Starlette:
 
     # --- accounts ----------------------------------------------------------
 
+    def invitation(ctx: Ctx, target: str) -> sqlite3.Row | None:
+        """The open game a link points at. A game link doubles as an invitation."""
+        match = GAME_PATH_RE.match(target)
+        game = bank.get_game(ctx.conn, match.group(1)) if match else None
+        return game if game is not None and game["status"] == "open" else None
+
+    def signup_mode(ctx: Ctx, invite: sqlite3.Row | None) -> str:
+        """'open', 'code' (invite code needed) or 'closed'. Games are private:
+        strangers who find the site cannot make an account."""
+        if settings.open_signup or invite is not None:
+            return "open"
+        if settings.invite_code:
+            return "code"
+        nobody_yet = ctx.conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        return "open" if nobody_yet else "closed"  # the first account is the banker
+
     def login_page(ctx: Ctx) -> Response:
+        target = safe_next(ctx.request.query_params.get("next"))
         if ctx.session:
-            return ctx.redirect("/")
-        return ctx.render("login.html", next=safe_next(ctx.request.query_params.get("next")), error=None, username="")
+            return ctx.redirect(target)
+        return ctx.render("login.html", next=target, error=None, username="", invite=invitation(ctx, target))
 
     def login_submit(ctx: Ctx) -> Response:
         username = ctx.form.get("username", "").strip()
@@ -195,30 +217,38 @@ def create_app(settings: Settings | None = None) -> Starlette:
         key = f"{username.lower()}|{client}"
         if throttle.blocked(key):
             return ctx.render("login.html", status_code=429, next=target, username=username,
+                              invite=invitation(ctx, target),
                               error="Too many attempts. Wait 15 minutes and try again.")
         user = bank.authenticate(ctx.conn, username, ctx.form.get("password", ""))
         if user is None:
             throttle.record_failure(key)
             return ctx.render("login.html", status_code=400, next=target, username=username,
-                              error="Wrong username or password.")
+                              invite=invitation(ctx, target), error="Wrong username or password.")
         throttle.reset(key)
         return start_session(ctx, user["id"], target)
 
     def register_page(ctx: Ctx) -> Response:
+        target = safe_next(ctx.request.query_params.get("next"))
         if ctx.session:
-            return ctx.redirect("/")
-        return ctx.render("register.html", next=safe_next(ctx.request.query_params.get("next")),
-                          error=None, username="", invite_required=bool(settings.invite_code))
+            return ctx.redirect(target)
+        invite = invitation(ctx, target)
+        return ctx.render("register.html", next=target, error=None, username="",
+                          invite=invite, signup=signup_mode(ctx, invite))
 
     def register_submit(ctx: Ctx) -> Response:
         username = ctx.form.get("username", "").strip()
         target = safe_next(ctx.form.get("next"))
 
-        def fail(message: str) -> Response:
-            return ctx.render("register.html", status_code=400, next=target, username=username,
-                              error=message, invite_required=bool(settings.invite_code))
+        invite = invitation(ctx, target)
+        mode = signup_mode(ctx, invite)
 
-        if settings.invite_code and not hmac.compare_digest(
+        def fail(message: str, status_code: int = 400) -> Response:
+            return ctx.render("register.html", status_code=status_code, next=target, username=username,
+                              error=message, invite=invite, signup=mode)
+
+        if mode == "closed":
+            return fail("You need a game link from a host to create an account.", 403)
+        if mode == "code" and not hmac.compare_digest(
             ctx.form.get("invite", "").strip().encode(), settings.invite_code.encode()
         ):
             return fail("That invite code is not right.")
@@ -294,9 +324,11 @@ def create_app(settings: Settings | None = None) -> Starlette:
         return ctx.redirect(f"/g/{code}")
 
     def game_join(ctx: Ctx) -> Response:
-        game = bank.get_game(ctx.conn, ctx.form.get("code", ""))
+        typed = ctx.form.get("code", "").strip()
+        link = GAME_LINK_RE.search(typed)  # a pasted invite link works too
+        game = bank.get_game(ctx.conn, link.group(1) if link else typed)
         if game is None:
-            ctx.flash("error", "No game with that code. Check it with the host.")
+            ctx.flash("error", "No game with that code or link. Check it with the host.")
             return ctx.redirect("/")
         return ctx.redirect(f"/g/{game['code']}")
 
@@ -319,6 +351,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
             players=players,
             pot=sum(p["bought_in"] for p in players),
             me=me,
+            invite_link=str(ctx.request.base_url).rstrip("/") + f"/g/{game['code']}",
             can_end=game["status"] == "open" and (game["host_id"] == ctx.user_id or ctx.session["is_admin"]),
         )
 

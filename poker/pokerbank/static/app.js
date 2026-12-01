@@ -25,6 +25,38 @@
     });
   });
 
+  // Share the invite link: the phone's share sheet if there is one, else copy it.
+  document.querySelectorAll("[data-share]").forEach(function (button) {
+    var source = document.querySelector("[data-share-source]");
+    var label = button.textContent;
+    var say = function (text) {
+      button.textContent = text;
+      window.setTimeout(function () { button.textContent = label; }, 2000);
+    };
+    var copy = function () {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(source.value).then(function () { say("Copied"); }, select);
+      } else {
+        select();
+      }
+    };
+    var select = function () {
+      source.focus();
+      source.select();
+      say("Now copy it");
+    };
+    button.addEventListener("click", function () {
+      if (navigator.share) {
+        navigator.share({ title: button.dataset.shareTitle, url: source.value }).catch(function (err) {
+          if (err && err.name !== "AbortError") copy();
+        });
+      } else {
+        copy();
+      }
+    });
+    source.addEventListener("focus", function () { source.select(); });
+  });
+
   // "50", "50.5", "50,50" -> minor units, or null if it is not an amount yet.
   function toMinor(text) {
     var cleaned = text.trim().replace(/\s/g, "").replace(",", ".");

@@ -12,7 +12,10 @@ from pokerbank.web import create_app
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(db_path=str(tmp_path / "web.db"), currency="PLN", invite_code="", cookie_secure=False)
+    # Most tests are about money, not sign-up, so anyone may register here.
+    # The invite-only default is covered by the tests at the bottom.
+    return Settings(db_path=str(tmp_path / "web.db"), currency="PLN", invite_code="",
+                    cookie_secure=False, open_signup=True)
 
 
 @pytest.fixture
@@ -36,7 +39,9 @@ class Player:
         data["csrf"] = csrf_of(page.text)
         return self.http.post(url, data=data)
 
-    def register(self, password="password1", **extra):
+    def register(self, password="password1", link=None, **extra):
+        if link:
+            extra["next"] = link
         return self.post("/register", username=self.name, password=password, password2=password, **extra)
 
     def balance(self) -> str:
@@ -249,3 +254,81 @@ def test_usernames_and_notes_are_escaped(app):
     r = banker.post("/deposit", amount="5", note="<script>alert(1)</script>")
     assert "<script>alert(1)</script>" not in r.text
     assert "&lt;script&gt;" in r.text
+
+
+# --- private games: you get in with a host's link ---------------------------
+
+
+@pytest.fixture
+def private_app(tmp_path):
+    return create_app(Settings(str(tmp_path / "p.db"), "PLN", invite_code="", cookie_secure=False))
+
+
+def new_game(host, name="Friday night"):
+    r = host.post("/games/new", name=name, min_buy_in="20")
+    return re.search(r"/g/([A-Z0-9]{6})", str(r.url)).group(1)
+
+
+def test_strangers_cannot_sign_up(private_app):
+    host = Player(private_app, "host")
+    assert "Your balance" in host.register().text  # the first account (the banker) is let in
+    stranger = Player(private_app, "stranger")
+    page = stranger.http.get("/register")
+    assert "private games" in page.text and 'name="username"' not in page.text
+    assert stranger.register().status_code == 403
+    assert stranger.register(link="/g/ZZZZZZ").status_code == 403  # a made-up link is no invitation
+    assert stranger.post("/login", username="stranger", password="password1").status_code == 400
+
+
+def test_a_game_link_is_the_invitation(private_app):
+    host = Player(private_app, "host")
+    host.register()
+    code = new_game(host)
+    page = host.http.get(f"/g/{code}").text
+    assert f'value="http://testserver/g/{code}"' in page  # the link the host shares
+
+    friend = Player(private_app, "friend")
+    landing = friend.http.get(f"/g/{code}")  # opening the link while logged out
+    assert str(landing.url).endswith(f"/login?next=/g/{code}")
+    assert "invited to <strong>Friday night</strong>" in landing.text
+    assert "invited to <strong>Friday night</strong>" in friend.http.get(f"/register?next=/g/{code}").text
+    r = friend.register(link=f"/g/{code}")
+    assert r.status_code == 200 and str(r.url).endswith(f"/g/{code}")  # straight into the game
+    assert "Buy in" in r.text
+
+
+def test_a_finished_game_link_no_longer_invites(private_app):
+    host = Player(private_app, "host")
+    host.register()
+    code = new_game(host)
+    host.post(f"/g/{code}/cancel")
+    late = Player(private_app, "late")
+    assert late.register(link=f"/g/{code}").status_code == 403
+
+
+def test_game_link_skips_the_invite_code(tmp_path):
+    app = create_app(Settings(str(tmp_path / "c.db"), "PLN", invite_code="felt", cookie_secure=False))
+    host = Player(app, "host")
+    host.register(invite="felt")
+    code = new_game(host)
+    assert Player(app, "nocode").register().status_code == 400
+    assert Player(app, "linked").register(link=f"/g/{code}").status_code == 200
+
+
+def test_existing_player_logs_in_through_the_link(private_app):
+    host = Player(private_app, "host")
+    host.register()
+    code = new_game(host)
+    friend = Player(private_app, "friend")
+    friend.register(link=f"/g/{code}")
+    friend.post("/logout")
+    r = friend.post("/login", username="friend", password="password1", next=f"/g/{code}")
+    assert str(r.url).endswith(f"/g/{code}")
+
+
+def test_join_by_pasting_the_link(table):
+    banker, ann, bob = table
+    code = new_game(ann)
+    for typed in (f"http://testserver/g/{code}", f"https://poker.example/g/{code}/", f"/g/{code.lower()}", code):
+        assert str(bob.post("/games/join", code=typed).url).endswith(f"/g/{code}")
+    assert "No game with that code or link" in bob.post("/games/join", code="http://testserver/g/NOPE22").text

@@ -15,6 +15,16 @@
 
 {% if game.status == "open" %}
 <section class="card">
+  <h2>Invite players</h2>
+  <p class="muted">Send this link to the table. Whoever opens it can create an account and join this game.</p>
+  <div class="inline">
+    <label class="sr" for="invite-link">Invite link</label>
+    <input id="invite-link" value="{{ invite_link }}" readonly data-share-source>
+    <button class="btn btn-quiet" type="button" data-share data-share-title="{{ game.name }}">Share</button>
+  </div>
+</section>
+
+<section class="card">
   {% if me %}
   <h2>Add chips</h2>
   <p class="muted">You have bought in for {{ me.bought_in|money }} {{ currency }} so far.</p>
@@ -60,7 +70,7 @@
   </div>
   {% if game.status == "cancelled" %}<p class="muted">This game was cancelled and every buy-in was refunded.</p>{% endif %}
   {% else %}
-  <p class="muted">Nobody has bought in yet. Share the code <strong>{{ game.code }}</strong> with the table.</p>
+  <p class="muted">Nobody has bought in yet.</p>
   {% endif %}
 </section>
 
