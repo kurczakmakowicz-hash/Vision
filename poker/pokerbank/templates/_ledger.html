@@ -1,0 +1,11 @@
+<ul class="list ledger">
+  {% for row in history %}
+  <li>
+    <span>
+      <strong>{{ kind_labels.get(row.kind, row.kind) }}</strong>
+      <small>{% if row.game_name %}{{ row.game_name }} · {% endif %}{{ row.created_at[:16] }} UTC</small>
+    </span>
+    <span class="amount {{ 'pos' if row.amount > 0 else 'neg' }}">{{ row.amount|signed }}</span>
+  </li>
+  {% endfor %}
+</ul>

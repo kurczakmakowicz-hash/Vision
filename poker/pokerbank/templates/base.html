@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PokerBank{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <a class="brand" href="/"><span aria-hidden="true">&spades;</span> PokerBank</a>
+      {% if user %}
+      <form method="post" action="/logout" class="who">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span class="who-name">{{ user.username }}</span>
+        <button class="link" type="submit">Log out</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if user %}
+    <nav class="tabs" aria-label="Main">
+      <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Home</a>
+      <a href="/history" {% if path == "/history" %}aria-current="page"{% endif %}>History</a>
+      {% if user.is_admin %}<a href="/admin" {% if path == "/admin" %}aria-current="page"{% endif %}>Banker</a>{% endif %}
+      <span class="tabs-balance">{{ balance|money }} {{ currency }}</span>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% if flash %}<p class="flash flash-{{ flash.kind }}" role="status">{{ flash.text }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

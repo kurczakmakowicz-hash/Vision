@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Cash out · PokerBank{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Cash out</h1>
+  <p class="muted">You can take out up to <strong>{{ balance|money }} {{ currency }}</strong>.
+    The amount leaves your balance right away and the banker pays you in real money.</p>
+  <form method="post" action="/cashout" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Amount ({{ currency }})
+      <input name="amount" inputmode="decimal" value="{{ balance|money|replace(' ', '') if balance > 0 }}"
+             autocomplete="off" required>
+    </label>
+    <label>How should the banker pay you? <span class="muted">(optional)</span>
+      <input name="details" maxlength="200" placeholder="e.g. cash, or transfer to my phone number">
+    </label>
+    <button class="btn" type="submit" {% if balance <= 0 %}disabled{% endif %}>Request cash-out</button>
+  </form>
+</section>
+
+{% if cashouts %}
+<section class="card">
+  <h2>Your cash-outs</h2>
+  <ul class="list">
+    {% for c in cashouts %}
+    <li>
+      <span>
+        <strong>{{ c.amount|money }} {{ currency }}</strong>
+        <small>{{ c.created_at[:16] }} UTC{% if c.details %} · {{ c.details }}{% endif %}</small>
+      </span>
+      <span class="row-tight">
+        <span class="badge badge-{{ c.status }}">{{ c.status }}</span>
+        {% if c.status == "pending" %}
+        <form method="post" action="/cashout/{{ c.id }}/cancel">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="link" type="submit">Cancel</button>
+        </form>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

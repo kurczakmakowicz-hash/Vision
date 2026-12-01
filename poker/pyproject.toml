@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pokerbank"
+version = "0.1.0"
+description = "A shared ledger for in-person poker nights"
+requires-python = ">=3.11"
+dependencies = [
+    "starlette>=1.0",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx2",  # Starlette's test client
+]
+
+[tool.setuptools]
+packages = ["pokerbank"]
+
+[tool.setuptools.package-data]
+pokerbank = ["templates/*.html", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

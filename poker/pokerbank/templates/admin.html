@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Banker · PokerBank{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>The bank</h1>
+  <p class="label">Real money you should be holding</p>
+  <p class="big">{{ books.should_hold|money }} <span class="unit">{{ currency }}</span></p>
+  <ul class="list compact">
+    <li><span>In players' balances</span><span class="amount">{{ books.balances|money }}</span></li>
+    <li><span>On the table in open games</span><span class="amount">{{ books.in_games|money }}</span></li>
+    <li><span>Cash-outs waiting to be paid</span><span class="amount">{{ books.pending_cashouts|money }}</span></li>
+  </ul>
+  <p class="muted">Deposited in total {{ books.deposited|money }} · paid out in total {{ books.paid_out|money }}</p>
+  {% if not books.consistent %}
+  <p class="flash flash-error" role="alert">The books do not add up. Stop and check the ledger before paying anyone.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Deposits to confirm</h2>
+  {% if deposits %}
+  <ul class="list">
+    {% for d in deposits %}
+    <li class="wrap">
+      <span>
+        <strong>{{ d.username }} · {{ d.amount|money }} {{ currency }}</strong>
+        <small>{{ d.created_at[:16] }} UTC{% if d.note %} · {{ d.note }}{% endif %}</small>
+      </span>
+      <form method="post" action="/admin/deposits/{{ d.id }}" class="row-tight">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-small" name="action" value="confirm" type="submit">I got it</button>
+        <button class="btn btn-small btn-quiet" name="action" value="reject" type="submit">Reject</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing waiting.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Cash-outs to pay</h2>
+  {% if cashouts %}
+  <ul class="list">
+    {% for c in cashouts %}
+    <li class="wrap">
+      <span>
+        <strong>{{ c.username }} · {{ c.amount|money }} {{ currency }}</strong>
+        <small>{{ c.created_at[:16] }} UTC{% if c.details %} · {{ c.details }}{% endif %}</small>
+      </span>
+      <form method="post" action="/admin/cashouts/{{ c.id }}" class="row-tight">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-small" name="action" value="paid" type="submit">I paid it</button>
+        <button class="btn btn-small btn-quiet" name="action" value="reject" type="submit">Reject</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing waiting.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Record a deposit</h2>
+  <p class="muted">Someone handed you money at the table? Credit them directly.</p>
+  <form method="post" action="/admin/deposit" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Player
+      <select name="user_id" required>
+        {% for u in users %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Amount ({{ currency }})
+      <input name="amount" inputmode="decimal" autocomplete="off" required>
+    </label>
+    <label>Note <span class="muted">(optional)</span>
+      <input name="note" maxlength="200">
+    </label>
+    <button class="btn" type="submit">Add to their balance</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Players</h2>
+  <ul class="list compact">
+    {% for u in users %}
+    <li>
+      <span>{{ u.username }}{% if u.is_admin %} <small class="muted">banker</small>{% endif %}</span>
+      <span class="amount">{{ u.balance|money }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

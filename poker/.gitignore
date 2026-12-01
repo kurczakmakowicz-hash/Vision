@@ -1,0 +1,4 @@
+# The bank itself. Never commit real balances.
+*.db
+*.db-wal
+*.db-shm

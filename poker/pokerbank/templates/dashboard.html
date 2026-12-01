@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card balance-card">
+  <p class="label">Your balance</p>
+  <p class="big">{{ balance|money }} <span class="unit">{{ currency }}</span></p>
+  <div class="row">
+    <a class="btn" href="/deposit">Add money</a>
+    <a class="btn btn-quiet" href="/cashout">Cash out</a>
+  </div>
+</section>
+
+{% if waiting %}
+<a class="notice" href="/admin">{{ waiting }} request{{ "s" if waiting != 1 }} waiting for you as banker &rarr;</a>
+{% endif %}
+
+<section class="card">
+  <h2>Join a game</h2>
+  <form method="post" action="/games/join" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="sr" for="code">Game code</label>
+    <input id="code" name="code" class="code-input" placeholder="Game code" autocomplete="off"
+           autocapitalize="characters" maxlength="8" required>
+    <button class="btn" type="submit">Join</button>
+  </form>
+  <p class="muted">Hosting tonight? <a href="/games/new">Start a new game</a></p>
+</section>
+
+<section class="card">
+  <h2>Your games</h2>
+  {% if games %}
+  <ul class="list">
+    {% for g in games %}
+    <li>
+      <a class="list-link" href="/g/{{ g.code }}">
+        <span>
+          <strong>{{ g.name }}</strong>
+          <small>{{ g.player_count }} player{{ "s" if g.player_count != 1 }} · pot {{ g.pot|money }} {{ currency }}</small>
+        </span>
+        <span class="badge badge-{{ g.status }}">{{ g.status }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No games yet. Join one with a code, or start your own.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Recent activity</h2>
+  {% if history %}
+  {% include "_ledger.html" %}
+  <p><a href="/history">All history</a></p>
+  {% else %}
+  <p class="muted">Nothing yet. Add money to get started.</p>
+  {% endif %}
+</section>
+{% endblock %}

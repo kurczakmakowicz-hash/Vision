@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}History · PokerBank{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>History</h1>
+  {% if history %}
+  {% include "_ledger.html" %}
+  {% else %}
+  <p class="muted">Nothing here yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

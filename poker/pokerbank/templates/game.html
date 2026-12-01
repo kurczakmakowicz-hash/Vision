@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ game.name }} · PokerBank{% endblock %}
+{% block content %}
+<section class="card" {% if game.status == "open" %}data-autorefresh="15"{% endif %}>
+  <div class="split">
+    <h1>{{ game.name }}</h1>
+    <span class="badge badge-{{ game.status }}">{{ game.status }}</span>
+  </div>
+  <p class="muted">Hosted by {{ game.host_name }} · minimum buy-in {{ game.min_buy_in|money }} {{ currency }}</p>
+  <div class="stats">
+    <div><p class="label">Game code</p><p class="code">{{ game.code }}</p></div>
+    <div><p class="label">Pot</p><p class="code">{{ pot|money }} <span class="unit">{{ currency }}</span></p></div>
+  </div>
+</section>
+
+{% if game.status == "open" %}
+<section class="card">
+  {% if me %}
+  <h2>Add chips</h2>
+  <p class="muted">You have bought in for {{ me.bought_in|money }} {{ currency }} so far.</p>
+  {% else %}
+  <h2>Buy in</h2>
+  <p class="muted">The money comes out of your balance ({{ balance|money }} {{ currency }}).</p>
+  {% endif %}
+  <form method="post" action="/g/{{ game.code }}/buy-in" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="sr" for="amount">Amount ({{ currency }})</label>
+    <input id="amount" name="amount" inputmode="decimal" autocomplete="off" required
+           value="{{ game.min_buy_in|money|replace(' ', '') }}">
+    <button class="btn" type="submit">{{ "Add chips" if me else "Buy in" }}</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Players</h2>
+  {% if players %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Player</th><th class="num">Bought in</th>
+          {% if game.status == "settled" %}<th class="num">Left with</th><th class="num">Result</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in players %}
+        <tr>
+          <td>{{ p.username }}{% if p.user_id == game.host_id %} <small class="muted">host</small>{% endif %}</td>
+          <td class="num">{{ p.bought_in|money }}</td>
+          {% if game.status == "settled" %}
+          {% set net = p.final_amount - p.bought_in %}
+          <td class="num">{{ p.final_amount|money }}</td>
+          <td class="num amount {{ 'pos' if net > 0 else ('neg' if net < 0 else '') }}">{{ net|signed }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if game.status == "cancelled" %}<p class="muted">This game was cancelled and every buy-in was refunded.</p>{% endif %}
+  {% else %}
+  <p class="muted">Nobody has bought in yet. Share the code <strong>{{ game.code }}</strong> with the table.</p>
+  {% endif %}
+</section>
+
+{% if can_end %}
+<section class="card">
+  <h2>End the game</h2>
+  {% if players %}
+  <p class="muted">Count the chips and enter what each player is left with. The total has to match
+    the pot exactly, then everyone is paid into their balance.</p>
+  <form method="post" action="/g/{{ game.code }}/settle" class="stack" data-settle data-pot="{{ pot }}"
+        data-confirm="End the game and pay everyone out? This cannot be undone.">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for p in players %}
+    <label>{{ p.username }} <span class="muted">(bought in {{ p.bought_in|money }})</span>
+      <input name="final_{{ p.user_id }}" inputmode="decimal" autocomplete="off" placeholder="0" required>
+    </label>
+    {% endfor %}
+    <p class="tally" data-tally aria-live="polite">Pot to hand out: {{ pot|money }} {{ currency }}</p>
+    <button class="btn" type="submit">End game and pay out</button>
+  </form>
+  {% else %}
+  <p class="muted">Nobody has bought in, so there is nothing to pay out.</p>
+  {% endif %}
+  <form method="post" action="/g/{{ game.code }}/cancel" class="cancel-form"
+        data-confirm="Cancel this game and refund every buy-in?">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="link danger" type="submit">Cancel the game and refund everyone</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

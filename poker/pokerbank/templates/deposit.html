@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Add money · PokerBank{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Add money</h1>
+  <p class="muted">Give the money to the banker first (cash or a transfer), then record it here.
+    Your balance goes up as soon as the banker confirms they got it.</p>
+  <form method="post" action="/deposit" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Amount ({{ currency }})
+      <input name="amount" inputmode="decimal" placeholder="100" autocomplete="off" required>
+    </label>
+    <label>Note for the banker <span class="muted">(optional)</span>
+      <input name="note" maxlength="200" placeholder="e.g. cash on Friday, bank transfer">
+    </label>
+    <button class="btn" type="submit">Tell the banker</button>
+  </form>
+</section>
+
+{% if deposits %}
+<section class="card">
+  <h2>Your deposits</h2>
+  <ul class="list">
+    {% for d in deposits %}
+    <li>
+      <span>
+        <strong>{{ d.amount|money }} {{ currency }}</strong>
+        <small>{{ d.created_at[:16] }} UTC{% if d.note %} · {{ d.note }}{% endif %}</small>
+      </span>
+      <span class="badge badge-{{ d.status }}">{{ d.status }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
